@@ -635,3 +635,5 @@ body.license-starting #licenseGate{display:none!important}
 .pending-check-total{color:#075f67;font-size:15px;font-weight:950;white-space:nowrap}
 .pending-check-overdue-total{color:#b42318;font-size:14px;font-weight:950;white-space:nowrap}
 @media(max-width:600px){.pending-check-head{align-items:flex-start}.pending-check-head-meta{font-size:12px}.pending-check-total,.pending-check-overdue-total{font-size:13px}}
+
+.bill-items-card{margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.55)}.bill-items-card h3{margin:0 0 12px}.bill-item{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}.bill-item-title{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-weight:800}.bill-item label{font-size:13px}.bill-item input,.bill-item select{margin-top:4px}.bill-remove{border:0;border-radius:9px;background:#fbe9e9;color:#9b3030;padding:4px 10px;font-size:13px}
