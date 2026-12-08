@@ -637,3 +637,27 @@ body.license-starting #licenseGate{display:none!important}
 @media(max-width:600px){.pending-check-head{align-items:flex-start}.pending-check-head-meta{font-size:12px}.pending-check-total,.pending-check-overdue-total{font-size:13px}}
 
 .bill-items-card{margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.55)}.bill-items-card h3{margin:0 0 12px}.bill-item{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}.bill-item-title{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-weight:800}.bill-item label{font-size:13px}.bill-item input,.bill-item select{margin-top:4px}.bill-remove{border:0;border-radius:9px;background:#fbe9e9;color:#9b3030;padding:4px 10px;font-size:13px}
+.mail-print-view{display:none}
+body.mail-print-preview> :not(#mailPrintView){display:none!important}
+body.mail-print-preview #mailPrintView{display:block!important;position:fixed;inset:0;z-index:100001;overflow:auto;background:#fff;padding:24px;color:#111;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}
+.mail-print-actions{display:flex;gap:10px;margin:0 auto 18px;max-width:1100px}
+.mail-print-document{max-width:1100px;margin:0 auto}
+.mail-print-document h1{text-align:center;margin:0 0 18px;color:#111}
+.mail-print-info{font-size:17px;line-height:1.8;margin-bottom:14px}
+.mail-print-document table{width:100%;border-collapse:collapse;font-size:14px;color:#111}
+.mail-print-document th,.mail-print-document td{border:1px solid #444;padding:7px;text-align:center!important;vertical-align:middle}
+.mail-print-document .num{text-align:center!important}
+.mail-print-total{margin-top:14px;font-size:18px;font-weight:700;text-align:right}
+.mail-print-sign{margin-top:36px;display:flex;justify-content:space-between}
+@media print{
+  @page{size:A4 portrait;margin:14mm}
+  body.mail-print-preview> :not(#mailPrintView){display:none!important}
+  body.mail-print-preview #mailPrintView{display:block!important;position:static!important;inset:auto!important;overflow:visible!important;padding:0!important;background:#fff!important}
+  body.mail-print-preview .mail-print-actions{display:none!important}
+  body.mail-print-preview .mail-print-document{max-width:none!important;margin:0!important}
+  body.mail-print-preview .mail-print-document h1{font-size:26px!important;margin:0 0 18px!important}
+  body.mail-print-preview .mail-print-info{font-size:16px!important;line-height:1.6!important}
+  body.mail-print-preview .mail-print-document table{width:100%!important;table-layout:auto!important}
+  body.mail-print-preview .mail-print-document th,body.mail-print-preview .mail-print-document td{padding:7px!important;font-size:13px!important;white-space:nowrap!important;word-break:keep-all!important;text-align:center!important}
+  body.mail-print-preview .mail-print-sign{font-size:14px!important;margin-top:28px!important}
+}
