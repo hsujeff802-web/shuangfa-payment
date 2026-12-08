@@ -661,3 +661,4 @@ body.mail-print-preview #mailPrintView{display:block!important;position:fixed;in
   body.mail-print-preview .mail-print-document th,body.mail-print-preview .mail-print-document td{padding:7px!important;font-size:13px!important;white-space:nowrap!important;word-break:keep-all!important;text-align:center!important}
   body.mail-print-preview .mail-print-sign{font-size:14px!important;margin-top:28px!important}
 }
+.mail-print-help{align-self:center;color:#53676a;font-size:14px}

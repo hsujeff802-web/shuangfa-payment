@@ -484,15 +484,48 @@ function addToMailBatch(p){
   mailBatchSession.mailDate=p.mailDate||mailBatchSession.mailDate||localDate();
   mailBatchSession.expectedCount=Math.max(Number(p.mailTotalCount||0),mailBatchSession.ids.length);
 }
+function mailPdfAscii(text){return new TextEncoder().encode(text)}
+function makeMailPdf(items,totalCount,date){
+  const perPage=10,pages=[];
+  for(let i=0;i<items.length;i+=perPage)pages.push(items.slice(i,i+perPage));
+  if(!pages.length)pages.push([]);
+  const colWidths=[38,54,155,78,124,116,88,105],pageW=842,pageH=595,scale=2;
+  const jpegPages=pages.map((rows,pageIndex)=>{
+    const canvas=document.createElement('canvas');canvas.width=pageW*scale;canvas.height=pageH*scale;
+    const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#fff';ctx.fillRect(0,0,pageW,pageH);ctx.fillStyle='#111';ctx.textBaseline='middle';
+    ctx.textAlign='center';ctx.font='bold 25px -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif';ctx.fillText('郵寄支票寄件清單',pageW/2,34);
+    ctx.textAlign='left';ctx.font='15px -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif';ctx.fillText('寄件日期：'+(date||'—')+'　確認共幾筆：'+totalCount+' 筆　系統已登錄：'+items.length+' 筆',40,76);
+    const headers=['項次','代號','廠商','銀行','支票號碼','郵局貼紙號碼','到期日','金額'];let x=41,y=116,rowH=33;
+    ctx.font='bold 12px -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif';
+    for(let c=0;c<headers.length;c++){ctx.fillStyle='#e8eeee';ctx.fillRect(x,y,colWidths[c],rowH);ctx.strokeStyle='#444';ctx.strokeRect(x,y,colWidths[c],rowH);ctx.fillStyle='#111';ctx.textAlign='center';ctx.fillText(headers[c],x+colWidths[c]/2,y+rowH/2,colWidths[c]-4);x+=colWidths[c]}
+    rows.forEach((p,index)=>{x=41;y+=rowH;const values=[String(pageIndex*perPage+index+1),p.vendorCode||'',p.vendor||'',p.bank||'',formatCheckNo(p.checkNumber||''),p.mailStickerNumber||'—',p.checkDueDate||'',money(p.amountPaid)];for(let c=0;c<values.length;c++){ctx.fillStyle='#fff';ctx.fillRect(x,y,colWidths[c],rowH);ctx.strokeStyle='#444';ctx.strokeRect(x,y,colWidths[c],rowH);ctx.fillStyle='#111';ctx.textAlign='center';ctx.font=(c===2?'12px':'12px')+' -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif';ctx.fillText(String(values[c]),x+colWidths[c]/2,y+rowH/2,colWidths[c]-6);x+=colWidths[c]}});
+    if(pageIndex===pages.length-1){const bottom=116+(rows.length+1)*rowH;ctx.textAlign='right';ctx.font='bold 16px -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif';const sum=items.reduce((n,p)=>n+Number(p.amountPaid||0),0);ctx.fillText('合計：$'+money(sum),pageW-41,Math.min(bottom+25,pageH-55));ctx.textAlign='left';ctx.font='14px -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif';const signY=Math.min(bottom+58,pageH-22);ctx.fillText('整理人：________________',41,signY);ctx.textAlign='right';ctx.fillText('寄件確認：________________',pageW-41,signY)}
+    const url=canvas.toDataURL('image/jpeg',.92);return Uint8Array.from(atob(url.split(',')[1]),ch=>ch.charCodeAt(0));
+  });
+  const objects=new Array(3+jpegPages.length*3);
+  const pageIds=jpegPages.map((_,i)=>3+i*3);
+  objects[1]=mailPdfAscii('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  objects[2]=mailPdfAscii('2 0 obj\n<< /Type /Pages /Count '+pageIds.length+' /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] >>\nendobj\n');
+  jpegPages.forEach((jpeg,i)=>{const pageId=3+i*3,imageId=pageId+1,contentId=pageId+2;objects[pageId]=mailPdfAscii(pageId+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\nendobj\n');const imageHead=mailPdfAscii(imageId+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+(pageW*scale)+' /Height '+(pageH*scale)+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'),imageTail=mailPdfAscii('\nendstream\nendobj\n');objects[imageId]=new Uint8Array(imageHead.length+jpeg.length+imageTail.length);objects[imageId].set(imageHead);objects[imageId].set(jpeg,imageHead.length);objects[imageId].set(imageTail,imageHead.length+jpeg.length);const stream=mailPdfAscii('q\n842 0 0 595 0 0 cm\n/Im0 Do\nQ\n');objects[contentId]=mailPdfAscii(contentId+' 0 obj\n<< /Length '+stream.length+' >>\nstream\n'+new TextDecoder().decode(stream)+'endstream\nendobj\n')});
+  const parts=[mailPdfAscii('%PDF-1.4\n')],offsets=[0];let offset=parts[0].length;
+  for(let i=1;i<objects.length;i++){offsets[i]=offset;parts.push(objects[i]);offset+=objects[i].length}
+  const xrefOffset=offset;let xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n';for(let i=1;i<objects.length;i++)xref+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  parts.push(mailPdfAscii(xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF'));
+  return new Blob(parts,{type:'application/pdf'});
+}
+function openMailPdf(items,totalCount,date){
+  try{const url=URL.createObjectURL(makeMailPdf(items,totalCount,date));const opened=window.open(url,'_blank');if(!opened)window.location.assign(url);setTimeout(()=>URL.revokeObjectURL(url),120000)}
+  catch(error){console.error('郵寄支票 PDF 製作失敗',error);alert('PDF 製作失敗，請重新整理頁面後再試。')}
+}
 function closeMailPrintView(){document.body.classList.remove('mail-print-preview');document.getElementById('mailPrintView')?.remove()}
 function printMailBatch(items,totalCount,sticker,date){
   const sum=items.reduce((a,p)=>a+Number(p.amountPaid||0),0);
   const body=items.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.vendorCode||'')}</td><td>${esc(p.vendor||'')}</td><td>${esc(p.bank||'')}</td><td>${esc(formatCheckNo(p.checkNumber||''))}</td><td>${esc(p.mailStickerNumber||'—')}</td><td>${esc(p.checkDueDate||'')}</td><td class="num">${money(p.amountPaid)}</td></tr>`).join('');
   let view=document.getElementById('mailPrintView');
   if(!view){view=document.createElement('section');view.id='mailPrintView';view.className='mail-print-view';document.body.appendChild(view)}
-  view.innerHTML=`<div class="mail-print-actions"><button type="button" id="mailPrintButton" class="primary">列印</button><button type="button" id="mailPrintBackButton" class="secondary">← 返回</button></div><article class="mail-print-document"><h1>郵寄支票寄件清單</h1><div class="mail-print-info">寄件日期：${esc(date||'—')}<br>確認共幾筆：<b>${totalCount} 筆</b>　系統已登錄：${items.length} 筆</div><table><thead><tr><th>項次</th><th>代號</th><th>廠商</th><th>銀行</th><th>支票號碼</th><th>郵局貼紙號碼</th><th>到期日</th><th>金額</th></tr></thead><tbody>${body}</tbody></table><div class="mail-print-total">合計：$${money(sum)}</div><div class="mail-print-sign"><span>整理人：________________</span><span>寄件確認：________________</span></div></article>`;
+  view.innerHTML=`<div class="mail-print-actions"><button type="button" id="mailPrintButton" class="primary">開啟 PDF 列印</button><span class="mail-print-help">開啟 PDF 後，可使用預覽頁的列印功能</span><button type="button" id="mailPrintBackButton" class="secondary">← 返回</button></div><article class="mail-print-document"><h1>郵寄支票寄件清單</h1><div class="mail-print-info">寄件日期：${esc(date||'—')}<br>確認共幾筆：<b>${totalCount} 筆</b>　系統已登錄：${items.length} 筆</div><table><thead><tr><th>項次</th><th>代號</th><th>廠商</th><th>銀行</th><th>支票號碼</th><th>郵局貼紙號碼</th><th>到期日</th><th>金額</th></tr></thead><tbody>${body}</tbody></table><div class="mail-print-total">合計：$${money(sum)}</div><div class="mail-print-sign"><span>整理人：________________</span><span>寄件確認：________________</span></div></article>`;
   document.body.classList.add('mail-print-preview');
-  $('#mailPrintButton').onclick=()=>window.print();
+  $('#mailPrintButton').onclick=()=>openMailPdf(items,totalCount,date);
   $('#mailPrintBackButton').onclick=closeMailPrintView;
 }async function finishMailBatch(){
   const items=mailBatchSession.ids.map(id=>db.payments.find(p=>p.id===id)).filter(Boolean);
